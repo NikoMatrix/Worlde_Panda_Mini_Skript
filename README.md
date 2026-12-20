@@ -3,6 +3,13 @@
 A custom FL Studio MIDI device script for the **Worlde Panda Mini** controller.
 Кастомный MIDI-скрипт устройства для контроллера **Worlde Panda Mini** во FL Studio.
 
+![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
+
+![Worlde Panda Mini](screenshot.png)
+
+> 📷 **Скриншот:** положи своё фото/скрин контроллера рядом с README под именем `screenshot.png` — картинка появится здесь автоматически.
+> **Screenshot:** drop your photo/screenshot next to this README as `screenshot.png` — it will appear here automatically.
+
 ---
 
 ## 🇷🇺 Русский
@@ -80,7 +87,57 @@ EQ работает через `mixer.setEqGain(track, band, 0…1)`, полос
 6. В логе `midi_log.txt` появится строка `===== LOADED vX.X =====` —
    значит, скрипт загрузился.
 
-   ## 🇬🇧 English
+### Настройка
+
+Основные параметры — в начале `device_PandaMini.py`:
+
+| Параметр | По умолчанию | Что делает |
+|---|---|---|
+| `LEARN` | `True` | Подробный вывод в консоль и лог |
+| `LOG_TO_FILE` | `True` | Писать лог в `midi_log.txt` |
+| `LOG_NOTES` | `True` | Логировать приходящие ноты |
+| `SHOW_HINT` | `True` | Показывать подсказки в hint-панели FL |
+| `PAN_BIPOLAR` | `True` | Панорама −1…1 (иначе 0…1) |
+| `PITCH_SCALE` | `1.0` | Масштаб pitch (1.0 — весь диапазон) |
+| `DEBUG_PITCH` | `True` | Логировать фактические значения pitch |
+
+Назначения ручек и фейдеров задаются словарями `KNOB_ACTIONS` и
+`FADER_ACTIONS`. Дополнительно можно сохранять привязки в JSON:
+`faders.json` и `buttons.json` (создаются автоматически при захвате).
+
+### Логи и диагностика
+
+- Все необработанные MIDI-сообщения пишутся в `midi_log.txt`.
+- Если параметр плагина не найден, скрипт выводит список параметров канала
+  (`===== PARAMS канал N =====`) — по нему можно выбрать точное имя.
+- При старте в логе видно версию: `===== LOADED vX.X =====`.
+
+### Статус
+
+- [x] Ручка 1 — громкость
+- [x] Ручка 2 — панорама
+- [x] Ручка 3 — pitch (плавно)
+- [ ] Ручка 4 — delay/echo (в разработке: нативное эхо канала)
+- [x] Фейдер 1 — громкость активного трека
+- [x] Фейдеры 2–4 — EQ Low/Mid/High
+- [x] Кнопка MOD — запись: arm → авто-Play → стоп
+- [ ] Остальные кнопки (CC mode, BANK, PROG, Pitch, стрелки)
+- [ ] Пэды (ремап/банки)
+
+### Лицензия
+
+Проект распространяется под **GNU General Public License v3.0 (GPL-3.0)**.
+Полный текст — в файле [`LICENSE`](LICENSE).
+
+Это значит: скрипт можно свободно использовать, изучать, изменять и
+распространять, но производные работы тоже должны быть открыты под GPL-3.0.
+Программа предоставляется «как есть», без каких-либо гарантий.
+
+Официальный текст лицензии: <https://www.gnu.org/licenses/gpl-3.0.html>
+
+---
+
+## 🇬🇧 English
 
 ### About
 
@@ -151,3 +208,51 @@ are not mapped in the script.
 5. Click **Update script** (or restart FL Studio).
 6. `midi_log.txt` should contain `===== LOADED vX.X =====`, confirming the
    script is loaded.
+
+### Configuration
+
+Main options are at the top of `device_PandaMini.py`:
+
+| Option | Default | Purpose |
+|---|---|---|
+| `LEARN` | `True` | Verbose console/file logging |
+| `LOG_TO_FILE` | `True` | Write the log to `midi_log.txt` |
+| `LOG_NOTES` | `True` | Log incoming notes |
+| `SHOW_HINT` | `True` | Show hints in FL's hint panel |
+| `PAN_BIPOLAR` | `True` | Pan −1…1 (otherwise 0…1) |
+| `PITCH_SCALE` | `1.0` | Pitch scale (1.0 = full range) |
+| `DEBUG_PITCH` | `True` | Log actual pitch values |
+
+Control assignments live in the `KNOB_ACTIONS` and `FADER_ACTIONS` dicts.
+Bindings can additionally be persisted to `faders.json` and `buttons.json`
+(created automatically during capture).
+
+### Logging & troubleshooting
+
+- All unhandled MIDI messages are written to `midi_log.txt`.
+- If a plugin parameter is not found, the script dumps the channel's parameter
+  list (`===== PARAMS channel N =====`) so you can pick the exact name.
+- The log shows the loaded version at startup: `===== LOADED vX.X =====`.
+
+### Status
+
+- [x] Knob 1 — volume
+- [x] Knob 2 — pan
+- [x] Knob 3 — pitch (smooth)
+- [ ] Knob 4 — delay/echo (WIP: native channel echo)
+- [x] Fader 1 — active track volume
+- [x] Faders 2–4 — EQ Low/Mid/High
+- [x] MOD button — record: arm → auto-Play → stop
+- [ ] Remaining buttons (CC mode, BANK, PROG, Pitch, arrows)
+- [ ] Pads (remap/banks)
+
+### License
+
+This project is released under the **GNU General Public License v3.0
+(GPL-3.0)**. The full text is in the [`LICENSE`](LICENSE) file.
+
+You are free to use, study, modify and redistribute the script, but derivative
+works must also be open source under GPL-3.0. The software is provided "as is",
+without warranty of any kind.
+
+Official license text: <https://www.gnu.org/licenses/gpl-3.0.html>
