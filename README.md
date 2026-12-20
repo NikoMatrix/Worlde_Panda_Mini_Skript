@@ -33,7 +33,13 @@ MIDI Scripting API (`device`, `channels`, `mixer`, `transport`, `plugins`, `ui`)
 | 1 | 14 | Громкость выбранного канала |
 | 2 | 15 | Панорама выбранного канала (−1…1) |
 | 3 | 16 | Pitch выбранного канала, плавно (−1…1 × `PITCH_SCALE`) |
-| 4 | 17 | Delay/Echo выбранного плагина (в разработке) |
+| 4 | 17 | Delay/Echo выбранного плагина (поиск параметра по имени) |
+
+Ручка 4 ищет в плагине выбранного канала параметр с подходящим именем
+(`delay mix`, `echo mix`, `delay`, `echo`, `mix`, `w/p`, `feedback` — по
+приоритету) и меняет его значение 0…100%. Набор параметров зависит от
+плагина; если подходящий не найден, скрипт пишет список параметров канала
+в `midi_log.txt`.
 
 **Фейдеры**
 
@@ -116,7 +122,7 @@ EQ работает через `mixer.setEqGain(track, band, 0…1)`, полос
 - [x] Ручка 1 — громкость
 - [x] Ручка 2 — панорама
 - [x] Ручка 3 — pitch (плавно)
-- [ ] Ручка 4 — delay/echo (в разработке: нативное эхо канала)
+- [x] Ручка 4 — Delay/Echo параметра плагина (поиск по имени)
 - [x] Фейдер 1 — громкость активного трека
 - [x] Фейдеры 2–4 — EQ Low/Mid/High
 - [x] Кнопка MOD — запись: arm → авто-Play → стоп
@@ -158,7 +164,13 @@ detailed log of every incoming MIDI message.
 | 1 | 14 | Selected channel volume |
 | 2 | 15 | Selected channel pan (−1…1) |
 | 3 | 16 | Selected channel pitch, smooth (−1…1 × `PITCH_SCALE`) |
-| 4 | 17 | Delay/Echo of the selected plugin (work in progress) |
+| 4 | 17 | Delay/Echo of the selected plugin (parameter matched by name) |
+
+Knob 4 looks for a parameter with a matching name inside the selected
+channel's plugin (`delay mix`, `echo mix`, `delay`, `echo`, `mix`, `w/p`,
+`feedback` — in priority order) and sets it to 0…100%. The available
+parameters depend on the plugin; if none matches, the script dumps the
+channel's parameter list to `midi_log.txt`.
 
 **Faders**
 
@@ -238,7 +250,7 @@ Bindings can additionally be persisted to `faders.json` and `buttons.json`
 - [x] Knob 1 — volume
 - [x] Knob 2 — pan
 - [x] Knob 3 — pitch (smooth)
-- [ ] Knob 4 — delay/echo (WIP: native channel echo)
+- [x] Knob 4 — plugin Delay/Echo parameter (matched by name)
 - [x] Fader 1 — active track volume
 - [x] Faders 2–4 — EQ Low/Mid/High
 - [x] MOD button — record: arm → auto-Play → stop
