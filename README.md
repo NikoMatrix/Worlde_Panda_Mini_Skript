@@ -7,8 +7,7 @@ A custom FL Studio MIDI device script for the **Worlde Panda Mini** controller.
 
 ![Worlde Panda Mini](screenshot.png)
 
-> 📷 **Скриншот:** положи своё фото/скрин контроллера рядом с README под именем `screenshot.png` — картинка появится здесь автоматически.
-> **Screenshot:** drop your photo/screenshot next to this README as `screenshot.png` — it will appear here automatically.
+*Worlde Panda Mini — компактный MIDI-контроллер · compact MIDI controller*
 
 ---
 
