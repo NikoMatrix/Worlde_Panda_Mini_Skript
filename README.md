@@ -14,7 +14,7 @@ Custom FL Studio MIDI device script for the **Worlde Panda Mini** controller.
 ### Что это
 
 `device_PandaMini.py` — скрипт устройства для FL Studio (20.8+, встроенный Python).
-Управляет выбранным каналом, активным треком микшера и активным VST.
+Управляет выбранным каналом, активным треком микшера, записью и активным VST.
 
 ### Управление
 
