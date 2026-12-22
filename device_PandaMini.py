@@ -3,13 +3,14 @@
 # url=
 #
 # Worlde Panda Mini -> FL Studio device script
-# v2.0
+# v2.21 — MOD (CC1): короткий тап = запись (ждёт любую ноту) / стоп, удержание = модуляция
 #   ручка 1 (CC14) -> громкость выбранного канала        [скрипт]
 #   ручка 2 (CC15) -> панорама выбранного канала         [скрипт]
 #   ручка 3 (CC16) -> pitch выбранного канала, плавно    [скрипт]
 #   ручка 4 (CC17) -> delay/echo выбранного плагина      [скрипт, тест]
 #   фейдеры 1-4 (CC3-6) -> громкость / EQ Low/Mid/High   [скрипт]
-#   MOD (CC1) -> запись (Record) вкл/выкл                [скрипт]
+#   MOD (CC1) -> тап: запись (ждёт любую ноту) / стоп; удержание: модуляция  [скрипт+нативно]
+#   PITCH DOWN/UP -> каналы; в Playlist — паттерны; в Piano Roll — Undo/Redo  [скрипт]
 #   остальное      -> в лог midi_log.txt
 
 import os
@@ -21,6 +22,8 @@ import transport
 import midi
 import channels
 import plugins
+import patterns
+import general
 import ui
 
 # ---------------------------------------------------------------------------
@@ -77,9 +80,9 @@ FADER_ACTIONS = {
 FADER_CAPTURE = []
 
 # Кнопки: CC / Program Change -> действие
-# CC1 = кнопка MOD -> запись (Record) вкл/выкл
+# MOD (CC1) не назначена — скрипт её не перехватывает, CC1 идёт в FL нативно.
 BUTTON_ACTIONS = {
-    1: "record",          # MOD -> запись вкл/выкл
+    # 1: "record",      # MOD (CC1) -> запись вкл/выкл (вернуть, если понадобится)
 }
 BUTTON_PC_ACTIONS = {}    # Program number -> action
 # LISTEN: True = только слушаем кнопки (ничего не назначаем)
@@ -87,8 +90,29 @@ LISTEN_MODE = False
 BUTTON_CAPTURE = False    # авто-захват выключен
 BUTTON_CAPTURE_ACTION = "record"
 
-# Запись включена кнопкой MOD (arm), Play стартует с первой ноты
+# Запись включена (arm), Play стартует с первой ноты
 REC_ARMED = False
+
+# MOD (CC1): кнопка шлёт 127 при нажатии и 0 при отпускании; CC1 всегда идёт
+# в FL нативно (модуляция в активном VST). Скрипт только замеряет длительность:
+#   короткий тап (< MOD_TAP_MS) -> переключатель записи: нажал — запись (ждёт любую ноту), нажал — стоп
+#   удержание (>= MOD_TAP_MS)  -> ничего не переключает, работает модуляция
+MOD_TAP_MS = 350        # мс: порог "тап / удержание"
+MOD_PRESSED = False     # MOD сейчас зажата
+MOD_PRESS_T = 0.0       # время нажатия (time.monotonic)
+
+# PITCH DOWN/UP = переключение канала в Channel Rack или паттерна.
+# Режим "auto": если активно окно Playlist или Piano Roll — листаем паттерны,
+# в остальных окнах (Channel Rack, плагин, микшер...) — каналы.
+PITCH_BUTTON_MODE = "auto"   # "auto" | "channels" | "patterns" | "undo"
+# Что делают кнопки в каждом активном окне (режим "auto"):
+#   2 = Playlist, 3 = Piano Roll; всё остальное -> "channels"
+PITCH_WINDOW_ACTIONS = {
+    2: "patterns",   # Playlist -> паттерны
+    3: "undo",       # Piano Roll -> Undo/Redo
+}
+PB_THRESHOLD = 0.08     # порог (доля от 1.0) для определения нажатия
+PB_DIR = 0              # 1 = PITCH UP зажат, -1 = PITCH DOWN зажат, 0 = отпущено
 
 
 def _load_faders():
@@ -295,25 +319,140 @@ def _apply(action, val, target=None):
 # FL CALLBACKS
 # ---------------------------------------------------------------------------
 
+def _pb_channel(direction):
+    """PITCH UP (+1) / PITCH DOWN (-1): следующий/предыдущий канал Channel Rack."""
+    count = channels.channelCount()
+    if count <= 0:
+        return
+    cur = channels.selectedChannel(1)      # 1 = вернуть -1, если ничего не выбрано
+    if cur < 0:
+        cur = 0
+    idx = (cur + direction) % count        # по кругу: с последнего на первый и назад
+    channels.selectOneChannel(idx)
+    name = ""
+    try:
+        name = channels.getChannelName(idx) or ""
+    except Exception:
+        pass
+    if SHOW_HINT:
+        ui.setHintMsg("Канал %d/%d: %s" % (idx + 1, count, name))
+    _log("PITCH BTN %s -> канал %d/%d (%s)"
+         % ("UP" if direction > 0 else "DOWN", idx + 1, count, name))
+
+
+def _pb_pattern(direction):
+    """PITCH UP (+1) / PITCH DOWN (-1): следующий/предыдущий паттерн (без перехода за края)."""
+    cur = patterns.patternNumber()
+    try:
+        maxp = patterns.patternMax()
+    except Exception:
+        maxp = cur
+    if direction > 0:
+        nxt = cur + 1 if cur < maxp else cur
+    else:
+        nxt = cur - 1 if cur > 1 else cur
+    if nxt != cur:
+        patterns.jumpToPattern(nxt)
+    name = ""
+    try:
+        name = patterns.getPatternName(nxt) or ""
+    except Exception:
+        pass
+    if SHOW_HINT:
+        ui.setHintMsg("Паттерн %d/%d: %s" % (nxt, maxp, name))
+    _log("PITCH BTN %s -> паттерн %d/%d (%s)"
+         % ("UP" if direction > 0 else "DOWN", nxt, maxp, name))
+
+
+def _pb_focused():
+    """Индекс активного окна FL (0 микшер, 1 Channel Rack, 2 Playlist, 3 Piano Roll, 4 Browser, 5 плагин...)."""
+    for w in (2, 3, 1, 5, 0, 4, 6, 7):
+        try:
+            if ui.getFocused(w):
+                return w
+        except Exception:
+            pass
+    return -1
+
+
+def _pb_undo(direction):
+    """PITCH DOWN = Undo, PITCH UP = Redo (история FL, как Ctrl+Z)."""
+    label = "Redo" if direction > 0 else "Undo"
+    try:
+        if direction > 0:
+            r = general.undoDown()   # вперёд по истории = Redo
+        else:
+            r = general.undoUp()     # назад по истории = Undo
+    except Exception as e:
+        _log("PITCH BTN UNDO ERROR: %s" % e)
+        return
+    if SHOW_HINT:
+        ui.setHintMsg(label)
+    _log("PITCH BTN %s -> %s (результат=%s)"
+         % ("UP" if direction > 0 else "DOWN", label, r))
+
+
+def _pb_action(direction):
+    """Выбор действия по активному окну (или принудительно из PITCH_BUTTON_MODE)."""
+    mode = PITCH_BUTTON_MODE
+    if mode == "auto":
+        win = _pb_focused()
+        # Playlist (2) -> паттерны, Piano Roll (3) -> Undo/Redo, остальное -> каналы
+        mode = PITCH_WINDOW_ACTIONS.get(win, "channels")
+        _log("PITCH BTN: активное окно=%d -> %s" % (win, mode))
+    if mode == "patterns":
+        _pb_pattern(direction)
+    elif mode == "undo":
+        _pb_undo(direction)
+    else:
+        _pb_channel(direction)
+
+
+def _mod_button(val):
+    """MOD (CC1): короткий тап -> запись/плей вкл/выкл; удержание -> модуляция.
+    Сам CC1 не глушим — он идёт в FL нативно."""
+    global MOD_PRESSED, MOD_PRESS_T
+    if val > 0:
+        if not MOD_PRESSED:
+            MOD_PRESSED = True
+            MOD_PRESS_T = time.monotonic()
+        return
+    if not MOD_PRESSED:
+        return
+    MOD_PRESSED = False
+    dur_ms = (time.monotonic() - MOD_PRESS_T) * 1000.0
+    if dur_ms < MOD_TAP_MS:
+        _log("MOD TAP (%.0f мс) -> запись (ожидание любой ноты)" % dur_ms)
+        _do_button("record")
+    else:
+        _log("MOD HOLD (%.0f мс) -> модуляция" % dur_ms)
+
+
 def _do_button(action):
     global REC_ARMED
     if action == "record":
         rec = transport.isRecording()
         if REC_ARMED or rec:
-            # снимаем запись и останавливаем воспроизведение
-            transport.globalTransport(midi.FPT_Record, 1)
-            transport.globalTransport(midi.FPT_Stop, 1)
+            # стоп: снимаем запись и останавливаем воспроизведение
+            try:
+                transport.record()      # переключает запись (вкл -> выкл)
+            except Exception:
+                transport.globalTransport(midi.FPT_Record, 1)
+            transport.stop()
             REC_ARMED = False
             if SHOW_HINT:
                 ui.setHintMsg("Запись: СТОП")
             _log("BUTTON record -> STOP (isRec=%s)" % rec)
         else:
-            # включаем запись; Play стартует при первой ноте
-            transport.globalTransport(midi.FPT_Record, 1)
+            # тап: включаем запись и ждём любую ноту — Play стартует с первой ноты
+            try:
+                transport.record()
+            except Exception:
+                transport.globalTransport(midi.FPT_Record, 1)
             REC_ARMED = True
             if SHOW_HINT:
-                ui.setHintMsg("Запись: ВКЛ — жми клавиши")
-            _log("BUTTON record -> ARM (isRec=%s)" % rec)
+                ui.setHintMsg("Запись: ВКЛ — жми любую ноту")
+            _log("BUTTON record -> ARM (ожидание любой ноты, isRec=%s)" % rec)
     elif action == "play":
         transport.globalTransport(midi.FPT_Play, 1)
         if SHOW_HINT:
@@ -337,8 +476,12 @@ def OnInit():
     except Exception:
         pass
 
-    print("=== Panda Mini: скрипт загружен (v2.0) ===")
-    _write_raw("\n===== LOADED v2.0  %s =====" % time.strftime("%Y-%m-%d %H:%M:%S"))
+    global MOD_PRESSED, MOD_PRESS_T
+    MOD_PRESSED = False
+    MOD_PRESS_T = 0.0
+
+    print("=== Panda Mini: скрипт загружен (v2.21) ===")
+    _write_raw("\n===== LOADED v2.21  %s =====" % time.strftime("%Y-%m-%d %H:%M:%S"))
     if FADER_CAPTURE:
         _log("ЖДУ ФЕЙДЕРЫ: " + ", ".join("EQ%d" % t for a, t in FADER_CAPTURE))
     if LISTEN_MODE:
@@ -355,6 +498,8 @@ def OnMidiMsg(event):
     global BUTTON_CAPTURE
     if event.midiId == 0xB0:
         cc, val = event.data1, event.data2
+        if cc == 1:                     # MOD — тап = запись/плей, удержание = модуляция
+            _mod_button(val)
         if cc in KNOB_ACTIONS:
             _apply(KNOB_ACTIONS[cc], val)
             event.handled = True
@@ -403,7 +548,19 @@ def OnMidiMsg(event):
             _log("NOTE OFF ch=%d num=%3d" % (event.midiChan, event.data1))
 
     elif event.midiId == 0xE0:
-        _log("PITCH ch=%d lsb=%3d  msb=%3d" % (event.midiChan, event.data1, event.data2))
+        # PITCH DOWN/UP = Pitch Bend (E0, канал 1): кнопки шлют быстрый свип
+        # от центра к краю и обратно. Ловим только момент нажатия (переход
+        # через порог) — одно действие на нажатие, свип глушим.
+        global PB_DIR
+        bend = ((event.data2 & 0x7F) << 7) | (event.data1 & 0x7F)
+        norm = (bend - 8192) / 8192.0          # -1.0 .. +1.0
+        if PB_DIR == 0 and abs(norm) > PB_THRESHOLD:
+            PB_DIR = 1 if norm > 0 else -1
+            _pb_action(PB_DIR)
+        elif PB_DIR != 0 and abs(norm) <= PB_THRESHOLD:
+            PB_DIR = 0
+        event.handled = True
+        return
 
     elif event.midiId == 0xC0:
         num = event.data1

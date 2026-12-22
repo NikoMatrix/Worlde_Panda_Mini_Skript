@@ -223,15 +223,14 @@ the press and looks at the focused FL window; in Piano Roll it works as
 Undo/Redo:
 - **Playlist** — patterns: down/up (no wrap past the ends);
 - **Piano Roll** — Undo / Redo;
-- other windows (Channel Rack, plugin, mixer, browser) — Channel Rack channels
+- other windows (Channel Rack, plugin) — Channel Rack channels
   down/up, wrapping around.
 
 **Pads and keys** send plain MIDI notes with no remapping — map them in FL as
 usual.
 
-The **PROG**, **CC mode**, **BANK** and arrow buttons did not send any MIDI
-messages during testing (they are local keyboard functions), so they are not
-mapped in the script.
+The **PROG**, **CC mode**, **BANK** buttons are disabled by default — therefore
+they are not used in the script.
 
 ### Requirements
 
@@ -251,25 +250,6 @@ mapped in the script.
 6. `midi_log.txt` should contain `===== LOADED vX.X =====`, confirming the
    script is loaded.
 
-### Configuration
-
-Main options are at the top of `device_PandaMini.py`:
-
-| Option | Default | Purpose |
-|---|---|---|
-| `LEARN` | `True` | Verbose console/file logging |
-| `LOG_TO_FILE` | `True` | Write the log to `midi_log.txt` |
-| `LOG_NOTES` | `True` | Log incoming notes |
-| `SHOW_HINT` | `True` | Show hints in FL's hint panel |
-| `PAN_BIPOLAR` | `True` | Pan −1…1 (otherwise 0…1) |
-| `PITCH_SCALE` | `1.0` | Pitch scale (1.0 = full range) |
-| `DEBUG_PITCH` | `True` | Log actual pitch values |
-| `MOD_TAP_MS` | `350` | MOD tap/hold threshold: shorter — tap (record/stop), longer — hold (modulation), ms |
-
-Control assignments live in the `KNOB_ACTIONS` and `FADER_ACTIONS` dicts.
-Bindings can additionally be persisted to `faders.json` and `buttons.json`
-(created automatically during capture).
-
 ### Logging & troubleshooting
 
 - All unhandled MIDI messages are written to `midi_log.txt`.
@@ -287,8 +267,6 @@ Bindings can additionally be persisted to `faders.json` and `buttons.json`
 - [x] Faders 2–4 — EQ Low/Mid/High
 - [x] PITCH DOWN/UP buttons — channels / patterns (Playlist) / Undo-Redo (Piano Roll)
 - [x] MOD button — tap: record (waits for any note) / stop; hold: modulation (CC1)
-- [ ] Remaining buttons (CC mode, BANK, PROG, arrows)
-- [ ] Pads (remap/banks)
 
 ### License
 
