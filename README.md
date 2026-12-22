@@ -1,6 +1,6 @@
 # Worlde Panda Mini → FL Studio
 
-A custom FL Studio MIDI device script for the **Worlde Panda Mini** controller.
+A custom FL Studio MIDI device script for the **Worlde Panda Mini** controller.<br>
 Кастомный MIDI-скрипт устройства для контроллера **Worlde Panda Mini** во FL Studio.
 
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
@@ -17,7 +17,7 @@ A custom FL Studio MIDI device script for the **Worlde Panda Mini** controller.
 
 `device_PandaMini.py` — это device-скрипт для FL Studio, который превращает
 Worlde Panda Mini в удобный пульт управления выбранным каналом и активным
-треком микшера. Скрипт написан на Python и использует официальный FL Studio
+треком микшера, записью. Скрипт написан на Python и использует официальный FL Studio
 MIDI Scripting API (`device`, `channels`, `mixer`, `transport`, `plugins`,
 `patterns`, `general`, `ui`).
 
@@ -59,17 +59,16 @@ EQ работает через `mixer.setEqGain(track, band, 0…1)`, полос
 | Кнопка | CC | Функция |
 |---|---|---|
 | MOD | 1 | Короткий тап — запись (ждёт любую ноту) / стоп; удержание — модуляция (CC1) |
-| PITCH DOWN/UP | Pitch Bend (E0) | Зависит от активного окна: каналы ±, паттерны ±, Undo/Redo |
+| PITCH DOWN/UP | — | Зависит от активного окна: каналы ±, паттерны ±, Piano Roll — Undo/Redo |
 
 **MOD** — это кнопка, а не колесо: она отправляет CC1 = 127 при нажатии и 0 при
 отпускании. Скрипт не глушит CC1 — сообщение всегда идёт в FL нативно, поэтому
-модуляция работает в активном VST (JUNO-106, DX7 V и др.) по умолчанию, пока
-кнопка зажата. Дополнительно скрипт замеряет длительность нажатия:
+модуляция работает в активном VST по умолчанию, пока кнопка зажата.
+Дополнительно скрипт замеряет длительность нажатия:
 
-- **короткий тап** (короче `MOD_TAP_MS`, по умолчанию 350 мс) — переключатель
-  записи: первый тап включает **запись** и скрипт ждёт **любую ноту** (первая
-  нота или пэд запускает Play), второй тап — **стоп** (запись и воспроизведение
-  выключаются);
+- **короткий тап** (по умолчанию 350 мс) — переключатель записи: первый тап
+  включает запись и скрипт ждёт любую ноту (первая нота или пэд запускает
+  запись), второй тап — **стоп** (запись и воспроизведение выключаются);
 - **удержание** (дольше порога) — считается модуляцией: ничего не
   переключается, CC1 работает как обычно.
 
@@ -77,15 +76,16 @@ EQ работает через `mixer.setEqGain(track, band, 0…1)`, полос
 ей не мешает. При коротком тапе возможен короткий импульс CC1 (127→0) в
 активном плагине.
 
-> **Для VST (JUNO-106, DX7 V и др.)**
+> **Для VST**
 > Настройку **Settings → MIDI input port** в обёртке плагина трогать не нужно —
 > оставь её на прочерке (`---`). FL сам передаёт CC1 в активный (сфокусированный)
 > плагин. Если выставить там порт WORLDE (например, `1`), плагин начнёт напрямую
 > слушать весь MIDI с контроллера, и ноты будут звучать сразу в двух плагинах
 > (задвоение звука).
 
-**PITCH DOWN/UP** шлют Pitch Bend (E0) быстрым свипом; скрипт ловит момент
-нажатия и смотрит на активное окно FL:
+**PITCH DOWN/UP** переключает паттерны и активные каналы/плагины; скрипт ловит
+момент нажатия и смотрит на активное окно FL, в Piano Roll работает как
+Undo/Redo:
 - **Playlist** — паттерны: вниз/вверх (без выхода за края);
 - **Piano Roll** — Undo / Redo;
 - остальные окна (Channel Rack, плагин, микшер, браузер) — каналы Channel Rack
@@ -131,7 +131,7 @@ MIDI-сообщений (это локальные функции клавиат
 | `PAN_BIPOLAR` | `True` | Панорама −1…1 (иначе 0…1) |
 | `PITCH_SCALE` | `1.0` | Масштаб pitch (1.0 — весь диапазон) |
 | `DEBUG_PITCH` | `True` | Логировать фактические значения pitch |
-| `MOD_TAP_MS` | `350` | Порог MOD: короче — тап (запись/плей), дольше — удержание (модуляция), мс |
+| `MOD_TAP_MS` | `350` | Порог MOD: короче — тап (запись/стоп), дольше — удержание (модуляция), мс |
 
 Назначения ручек и фейдеров задаются словарями `KNOB_ACTIONS` и
 `FADER_ACTIONS`. Дополнительно можно сохранять привязки в JSON:
@@ -175,8 +175,8 @@ MIDI-сообщений (это локальные функции клавиат
 ### About
 
 `device_PandaMini.py` is an FL Studio device script that turns the **Worlde
-Panda Mini** into a compact controller for the selected channel and the active
-mixer track. It is written in Python and uses the official FL Studio MIDI
+Panda Mini** into a compact controller for the selected channel, the active
+mixer track and recording. It is written in Python and uses the official FL Studio MIDI
 Scripting API (`device`, `channels`, `mixer`, `transport`, `plugins`,
 `patterns`, `general`, `ui`).
 
@@ -217,16 +217,16 @@ EQ uses `mixer.setEqGain(track, band, 0…1)`, bands 0/1/2, roughly ±18 dB.
 | Button | CC | Function |
 |---|---|---|
 | MOD | 1 | Short tap — record (waits for any note) / stop; hold — modulation (CC1) |
-| PITCH DOWN/UP | Pitch Bend (E0) | Depends on the focused window: channels ±, patterns ±, Undo/Redo |
+| PITCH DOWN/UP | — | Depends on the focused window: channels ±, patterns ±, Piano Roll — Undo/Redo |
 
 **MOD** is a button, not a wheel: it sends CC1 = 127 on press and 0 on release.
 The script never swallows CC1 — the message always goes to FL natively, so
-modulation works in the focused VST (JUNO-106, DX7 V, etc.) by default while
-the button is held. The script also measures how long the button is held:
+modulation works in the focused VST by default while the button is held. The
+script also measures how long the button is held:
 
-- **short tap** (shorter than `MOD_TAP_MS`, 350 ms by default) — record toggle:
-  the first tap arms **recording** and waits for **any note** (the first key or
-  pad starts Play), the second tap stops both recording and playback (**Stop**);
+- **short tap** (350 ms by default) — record toggle: the first tap arms
+  recording and waits for any note (the first note or pad starts recording), the
+  second tap stops both recording and playback (**Stop**);
 - **hold** (longer than the threshold) — treated as modulation: nothing is
   toggled, CC1 works as usual.
 
@@ -234,15 +234,15 @@ Since modulation is naturally held longer, a short tap for record/play does not
 get in the way of modulation. A short tap may produce a brief CC1 pulse (127→0)
 in the focused plugin.
 
-> **For VST plugins (JUNO-106, DX7 V, etc.)**
+> **For VST**
 > Do not change **Settings → MIDI input port** in the plugin wrapper — leave it
-> at `---`. FL sends CC1 to the focused plugin natively. If you set it to the
-> WORLDE port (e.g. `1`), the plugin starts listening to all MIDI from the
-> controller directly, and notes will play in two plugins at once (doubled
-> sound).
+> at `---`. FL sends CC1 to the focused plugin itself. If you set it to the
+> WORLDE port (e.g. `1`), the plugin starts listening directly to all MIDI from
+> the controller, and notes will play in two plugins at once (doubled sound).
 
-**PITCH DOWN/UP** send Pitch Bend (E0) as a fast sweep; the script detects the
-press edge and looks at the focused FL window:
+**PITCH DOWN/UP** switch patterns and active channels/plugins; the script detects
+the press and looks at the focused FL window; in Piano Roll it works as
+Undo/Redo:
 - **Playlist** — patterns: down/up (no wrap past the ends);
 - **Piano Roll** — Undo / Redo;
 - other windows (Channel Rack, plugin, mixer, browser) — Channel Rack channels
@@ -286,7 +286,7 @@ Main options are at the top of `device_PandaMini.py`:
 | `PAN_BIPOLAR` | `True` | Pan −1…1 (otherwise 0…1) |
 | `PITCH_SCALE` | `1.0` | Pitch scale (1.0 = full range) |
 | `DEBUG_PITCH` | `True` | Log actual pitch values |
-| `MOD_TAP_MS` | `350` | MOD tap/hold threshold: shorter — tap (record/play), longer — hold (modulation), ms |
+| `MOD_TAP_MS` | `350` | MOD tap/hold threshold: shorter — tap (record/stop), longer — hold (modulation), ms |
 
 Control assignments live in the `KNOB_ACTIONS` and `FADER_ACTIONS` dicts.
 Bindings can additionally be persisted to `faders.json` and `buttons.json`
