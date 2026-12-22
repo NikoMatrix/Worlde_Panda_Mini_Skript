@@ -88,7 +88,7 @@ EQ работает через `mixer.setEqGain(track, band, 0…1)`, полос
 Undo/Redo:
 - **Playlist** — паттерны: вниз/вверх (без выхода за края);
 - **Piano Roll** — Undo / Redo;
-- остальные окна (Channel Rack, плагин, микшер, браузер) — каналы Channel Rack
+- остальные окна (Channel Rack, плагин) — каналы Channel Rack
   вниз/вверх по кругу.
 
 **Пэды и клавиши** отправляют обычные MIDI-ноты без ремапа — их можно
